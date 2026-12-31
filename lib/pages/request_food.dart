@@ -100,7 +100,11 @@ class _RequestFoodPageState extends State<RequestFoodPage> {
 
     if (!mounted) return;
     // Save the request, then go to the Requests tab on the home screen.
-    addRequest(widget.item);
+    addRequest(
+      widget.item,
+      name: _nameController.text.trim(),
+      phone: _phoneController.text.trim(),
+    );
     homeTabNotifier.value = 2;
     Navigator.of(context).popUntil((route) => route.isFirst);
   }

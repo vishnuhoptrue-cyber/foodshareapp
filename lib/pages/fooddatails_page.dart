@@ -116,7 +116,7 @@ class FoodDetailsPage extends StatelessWidget {
               ),
               const SizedBox(height: 8),
               Text(
-                'Posted by ${item.vendor}  •  ${item.distanceKm} km away',
+                'Posted by ${item.vendor}  •  ${item.distanceLabel}',
                 style: const TextStyle(fontSize: 13.5, color: _textGrey),
               ),
               const SizedBox(height: 16),

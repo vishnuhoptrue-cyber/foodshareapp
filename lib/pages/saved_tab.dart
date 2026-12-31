@@ -381,7 +381,7 @@ class _SavedCard extends StatelessWidget {
                     ),
                     const SizedBox(height: 6),
                     Text(
-                      '${item.vendor} · ${item.distanceKm} km away',
+                      '${item.vendor} · ${item.distanceLabel}',
                       style: const TextStyle(fontSize: 13.5, color: _textDark),
                     ),
                     const SizedBox(height: 6),

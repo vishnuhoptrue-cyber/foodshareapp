@@ -1,5 +1,8 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:foodforshareapp/pages/request_detaiils.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'home_page.dart' show FoodItem;
 import 'welcome_page.dart' show AppColors;
@@ -10,25 +13,103 @@ class FoodRequest {
   RequestStatus status;
   final DateTime createdAt;
 
+  /// Who asked for the food, so the admin can contact them.
+  final String name;
+  final String phone;
+
   FoodRequest({
     required this.item,
     this.status = RequestStatus.pending,
     DateTime? createdAt,
+    this.name = '',
+    this.phone = '',
   }) : createdAt = createdAt ?? DateTime.now();
 }
 
-/// In-memory store so the Requests tab updates after a request is sent.
+/// Requests used by the Requests tab and the admin page, saved in this browser.
 /// Swap this for your state management / backend stream later.
 final ValueNotifier<List<FoodRequest>> requestsNotifier =
 ValueNotifier<List<FoodRequest>>([]);
 
-void addRequest(FoodItem item) {
-  requestsNotifier.value = [FoodRequest(item: item), ...requestsNotifier.value];
+const _storageKey = 'food_requests';
+Future<void>? _loading;
+
+/// Loads the saved requests once. Safe to call from any page.
+Future<void> loadRequests() => _loading ??= _load();
+
+Future<void> addRequest(
+  FoodItem item, {
+  String name = '',
+  String phone = '',
+}) async {
+  await loadRequests();
+  requestsNotifier.value = [
+    FoodRequest(item: item, name: name, phone: phone),
+    ...requestsNotifier.value,
+  ];
+  await _save();
 }
 
-void updateRequestStatus(FoodRequest request, RequestStatus status) {
+Future<void> updateRequestStatus(
+    FoodRequest request, RequestStatus status) async {
   request.status = status;
   requestsNotifier.value = [...requestsNotifier.value];
+  await _save();
+}
+
+Future<void> removeRequest(FoodRequest request) async {
+  requestsNotifier.value =
+      requestsNotifier.value.where((r) => r != request).toList();
+  await _save();
+}
+
+Future<void> _load() async {
+  final prefs = await SharedPreferences.getInstance();
+  final saved = prefs.getString(_storageKey);
+  if (saved == null) return;
+  requestsNotifier.value = [
+    for (final r in jsonDecode(saved) as List)
+      FoodRequest(
+        item: FoodItem(
+          title: r['title'] as String,
+          vendor: r['vendor'] as String,
+          distanceKm: (r['distanceKm'] as num).toDouble(),
+          collectBy: r['collectBy'] as String,
+          category: r['category'] as String,
+          priceLabel: r['priceLabel'] as String,
+          imageAsset: r['imageAsset'] as String?,
+          address: r['address'] as String?,
+        ),
+        status: RequestStatus.values.byName(r['status'] as String),
+        createdAt: DateTime.parse(r['createdAt'] as String),
+        name: r['name'] as String,
+        phone: r['phone'] as String,
+      ),
+  ];
+}
+
+Future<void> _save() async {
+  final prefs = await SharedPreferences.getInstance();
+  await prefs.setString(
+    _storageKey,
+    jsonEncode([
+      for (final r in requestsNotifier.value)
+        {
+          'title': r.item.title,
+          'vendor': r.item.vendor,
+          'distanceKm': r.item.distanceKm,
+          'collectBy': r.item.collectBy,
+          'category': r.item.category,
+          'priceLabel': r.item.priceLabel,
+          'imageAsset': r.item.imageAsset,
+          'address': r.item.address,
+          'status': r.status.name,
+          'createdAt': r.createdAt.toIso8601String(),
+          'name': r.name,
+          'phone': r.phone,
+        },
+    ]),
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -96,6 +177,7 @@ class RequestsTab extends StatelessWidget {
                         status: request.status,
                         onStatusChanged: (s) =>
                             updateRequestStatus(request, s),
+                        onCancel: () => removeRequest(request),
                       ),
                     ),
                   ),
@@ -167,13 +249,13 @@ class _RequestCard extends StatelessWidget {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      '${item.vendor} · ${item.distanceKm} km away',
+                      '${item.vendor} · ${item.distanceLabel}',
                       style: const TextStyle(fontSize: 12.5, color: _textGrey),
                     ),
                     const SizedBox(height: 8),
                     Row(
                       children: [
-                        _StatusPill(status: request.status),
+                        RequestStatusPill(status: request.status),
                         const SizedBox(width: 8),
                         Expanded(
                           child: Text(
@@ -200,10 +282,10 @@ class _RequestCard extends StatelessWidget {
   }
 }
 
-class _StatusPill extends StatelessWidget {
+class RequestStatusPill extends StatelessWidget {
   final RequestStatus status;
 
-  const _StatusPill({required this.status});
+  const RequestStatusPill({super.key, required this.status});
 
   @override
   Widget build(BuildContext context) {
@@ -222,6 +304,11 @@ class _StatusPill extends StatelessWidget {
       'COLLECTED',
       const Color(0xFFEDEFEE),
       const Color(0xFF1B2B22),
+      ),
+      RequestStatus.rejected => (
+      'REJECTED',
+      const Color(0xFFFDE7E7),
+      const Color(0xFFB3261E),
       ),
     };
 
