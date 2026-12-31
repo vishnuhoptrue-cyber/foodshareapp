@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'home_page.dart' show FoodItem, AppBottomBar, homeTabNotifier;
 import 'welcome_page.dart' show AppColors;
 
-enum RequestStatus { pending, accepted, collected }
+enum RequestStatus { pending, accepted, collected, rejected }
 
 class RequestDetailsPage extends StatefulWidget {
   final FoodItem item;
@@ -11,6 +11,7 @@ class RequestDetailsPage extends StatefulWidget {
   final String donorName;
   final String donorPhone;
   final ValueChanged<RequestStatus>? onStatusChanged;
+  final VoidCallback? onCancel;
 
   const RequestDetailsPage({
     super.key,
@@ -19,6 +20,7 @@ class RequestDetailsPage extends StatefulWidget {
     this.donorName = 'Basil Thomas',
     this.donorPhone = '+353 89 438 8970',
     this.onStatusChanged,
+    this.onCancel,
   });
 
   @override
@@ -95,13 +97,15 @@ class _RequestDetailsPageState extends State<RequestDetailsPage> {
     );
     if (!ok || !mounted) return;
     // TODO: cancel the request in your backend.
+    widget.onCancel?.call();
     Navigator.of(context).maybePop();
   }
 
   @override
   Widget build(BuildContext context) {
     final item = widget.item;
-    final collected = _status == RequestStatus.collected;
+    final rejected = _status == RequestStatus.rejected;
+    final closed = _status == RequestStatus.collected || rejected;
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -195,7 +199,7 @@ class _RequestDetailsPageState extends State<RequestDetailsPage> {
                                     ),
                                     const SizedBox(height: 8),
                                     Text(
-                                      '${item.vendor} · ${item.distanceKm} km away',
+                                      '${item.vendor} · ${item.distanceLabel}',
                                       style: const TextStyle(
                                           fontSize: 12.5, color: _textGrey),
                                     ),
@@ -221,7 +225,17 @@ class _RequestDetailsPageState extends State<RequestDetailsPage> {
                             ],
                           ),
                           const SizedBox(height: 22),
-                          _Timeline(status: _status),
+                          if (rejected)
+                            const Text(
+                              'Sorry, this request was not accepted.',
+                              style: TextStyle(
+                                fontSize: 14.5,
+                                fontWeight: FontWeight.w600,
+                                color: Color(0xFFB3261E),
+                              ),
+                            )
+                          else
+                            _Timeline(status: _status),
                         ],
                       ),
                     ),
@@ -291,7 +305,7 @@ class _RequestDetailsPageState extends State<RequestDetailsPage> {
               const SizedBox(height: 18),
 
               // Actions
-              if (!collected)
+              if (!closed)
                 SizedBox(
                   width: double.infinity,
                   child: FilledButton(
@@ -312,7 +326,7 @@ class _RequestDetailsPageState extends State<RequestDetailsPage> {
                     child: const Text('Mark as collected'),
                   ),
                 ),
-              if (!collected) ...[
+              if (!closed) ...[
                 const SizedBox(height: 14),
                 Center(
                   child: GestureDetector(
@@ -355,13 +369,15 @@ class _StatusChip extends StatelessWidget {
       RequestStatus.pending => 'PENDING',
       RequestStatus.accepted => 'ACCEPTED',
       RequestStatus.collected => 'COLLECTED',
+      RequestStatus.rejected => 'REJECTED',
     };
-    final showCheck = status != RequestStatus.pending;
+    final rejected = status == RequestStatus.rejected;
+    final showCheck = status != RequestStatus.pending && !rejected;
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
       decoration: BoxDecoration(
-        color: const Color(0xFF1F6F45),
+        color: rejected ? const Color(0xFFB3261E) : const Color(0xFF1F6F45),
         borderRadius: BorderRadius.circular(14),
       ),
       child: Row(

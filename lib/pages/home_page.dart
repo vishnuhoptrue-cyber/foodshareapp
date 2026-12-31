@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'food_store.dart';
 import 'fooddatails_page.dart';
 import 'profile_tab.dart';
 import 'request_tab.dart';
@@ -42,6 +43,11 @@ class FoodItem {
     this.note,
     this.availableNow = true,
   });
+
+  /// Food added by the admin has no distance, so show its location instead.
+  String get distanceLabel => distanceKm == 0 && address != null
+      ? address!
+      : '$distanceKm km away';
 }
 
 class HomePage extends StatefulWidget {
@@ -62,6 +68,7 @@ class _HomePageState extends State<HomePage> {
     super.initState();
     _tabIndex = homeTabNotifier.value;
     homeTabNotifier.addListener(_onTabChanged);
+    loadRequests();
   }
 
   void _onTabChanged() {
@@ -148,7 +155,19 @@ class _ExploreTabState extends State<ExploreTab> {
   String _query = '';
 
   @override
+  void initState() {
+    super.initState();
+    adminFoodNotifier.addListener(_onAdminFoodChanged);
+    loadAdminFood();
+  }
+
+  void _onAdminFoodChanged() {
+    if (mounted) setState(() {});
+  }
+
+  @override
   void dispose() {
+    adminFoodNotifier.removeListener(_onAdminFoodChanged);
     _searchController.dispose();
     super.dispose();
   }
@@ -161,7 +180,7 @@ class _ExploreTabState extends State<ExploreTab> {
   }
 
   List<FoodItem> get _filtered {
-    return _items.where((item) {
+    return [...adminFoodNotifier.value, ..._items].where((item) {
       final matchesQuery = _query.isEmpty ||
           item.title.toLowerCase().contains(_query) ||
           item.vendor.toLowerCase().contains(_query) ||
@@ -408,7 +427,7 @@ class FoodCard extends StatelessWidget {
                     ),
                     const SizedBox(height: 6),
                     Text(
-                      '${item.vendor}  •  ${item.distanceKm} km away',
+                      '${item.vendor}  •  ${item.distanceLabel}',
                       style:
                       const TextStyle(fontSize: 13.5, color: _textGrey),
                     ),
@@ -425,7 +444,9 @@ class FoodCard extends StatelessWidget {
                           ),
                         ),
                         Text(
-                          item.category,
+                          item.category.isEmpty
+                              ? item.priceLabel
+                              : item.category,
                           style: const TextStyle(
                             fontSize: 13,
                             fontWeight: FontWeight.w600,
